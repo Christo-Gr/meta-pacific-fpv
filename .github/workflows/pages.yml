@@ -1,0 +1,39 @@
+name: Publish Meta Pacific FPV
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Restore verified static site
+        shell: bash
+        run: |
+          cat site.zip.part-aa site.zip.part-ab site.zip.part-ac > "$RUNNER_TEMP/site.zip"
+          printf 'd221846e114207b2093186980b6a74a2327c32bc074c95d13462251149f49ec5  %s\n' "$RUNNER_TEMP/site.zip" | sha256sum --check --status
+          mkdir _site
+          unzip -q "$RUNNER_TEMP/site.zip" -d _site
+          test -f _site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
