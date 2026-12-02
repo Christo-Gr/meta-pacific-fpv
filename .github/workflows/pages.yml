@@ -31,6 +31,32 @@ jobs:
           mkdir _site
           unzip -q "$RUNNER_TEMP/site.zip" -d _site
           test -f _site/index.html
+      - name: Apply verified SEO and Search Console settings
+        shell: bash
+        run: |
+          cp index.html _site/index.html
+          cp sitemap.xml _site/sitemap.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          
+          root = Path('_site')
+          
+          def replace_once(path, old, new):
+              text = path.read_text(encoding='utf-8')
+              assert text.count(old) == 1, f'Unexpected source in {path}'
+              path.write_text(text.replace(old, new, 1), encoding='utf-8')
+          
+          old_css = '.mxd-hero-01__data-wrap > .mp-fpv-label { font-size:1.3rem; white-space:nowrap; }'
+          new_css = old_css.replace('white-space:', 'letter-spacing:.02em; white-space:')
+          replace_once(root / 'css/fpv.css', old_css, new_css)
+          old_js = " const h=document.createElement('h1');h.className='mp-vh';h.textContent='Meta Pacific — FPV walkthroughs for real estate agents';$('#mxd-page-content').prepend(h);\n"
+          replace_once(root / 'js/meta-pacific.js', old_js, '')
+          html = root / 'index.html'
+          assert 'name="google-site-verification"' not in html.read_text(encoding='utf-8')
+          charset = '    <meta charset="UTF-8">'
+          verification = '    <meta name="google-site-verification" content="Jjpr0Optn6HVrjifOE35KvM25aKngpfdNdrfsyxoLzk" />'
+          replace_once(html, charset, charset + '\n' + verification)
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
